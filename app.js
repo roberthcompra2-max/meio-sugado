@@ -83,23 +83,99 @@ function closeCamera() {
   stream = null;
   video.srcObject = null;
 }
+// 4:3 usa o sensor inteiro; em 16:9 o celular corta as laterais e cabe menos corpo.
+const SIZE = { width: { ideal: 1280 }, height: { ideal: 960 }, frameRate: { ideal: 30 } };
+let backZoom = false; // a traseira deste aparelho abre mais que 1x pelo zoom
+const isFront = (label) => /front|frente|user|selfie/i.test(label);
+
+async function cameras() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); } catch { return []; }
+}
+const findWide = (list) => list.find((d) => /ultra|0[.,]5/i.test(d.label) && !isFront(d.label));
+
+async function grab(choice) {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ video: { ...choice, ...SIZE }, audio: false });
+  } catch (e) {
+    if (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e;
+    return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+  }
+}
+const zoomOf = (s) => s.getVideoTracks()[0]?.getCapabilities?.().zoom;
+async function setZoom(s, zoom) {
+  try { await s.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom }] }); } catch { /* fica no zoom normal */ }
+}
+
+/** Abre a lente escolhida: 'user' (frontal), 'environment' (traseira), 'wide' (0,5x) ou 'id:…'. */
+async function grabLens(lens, stale) {
+  if (lens.startsWith('id:')) return grab({ deviceId: { exact: lens.slice(3) } });
+  if (lens === 'wide') {
+    // Os nomes das lentes só aparecem depois que a câmera é liberada.
+    let wide = findWide(await cameras());
+    let s = null;
+    if (!wide) {
+      s = await grab({ facingMode: { ideal: 'environment' } });
+      if (stale()) return s;
+      wide = findWide(await cameras());
+      if (!wide) {
+        const z = zoomOf(s);
+        if (z?.min < 1) { backZoom = true; await setZoom(s, z.min); }
+        return s;
+      }
+      s.getTracks().forEach((t) => t.stop());
+    }
+    return grab({ deviceId: { exact: wide.deviceId } });
+  }
+  const s = await grab({ facingMode: { ideal: lens } });
+  const z = zoomOf(s);
+  if (z?.min < 1) {
+    if (lens === 'user') await setZoom(s, z.min); else { backZoom = true; await setZoom(s, 1); }
+  }
+  return s;
+}
+
 async function openCamera() {
   const mine = session;
   closeCamera();
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('sem câmera');
-  const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
-  let s;
-  try {
-    s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: set.facing }, ...size }, audio: false });
-  } catch (e) {
-    if (e.name !== 'OverconstrainedError') throw e;
-    s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-  }
+  const s = await grabLens(set.lens, () => mine !== session);
   if (mine !== session) { s.getTracks().forEach((t) => t.stop()); return; }
   stream = s;
   video.srcObject = s;
-  stage.classList.toggle('mirror', set.facing === 'user');
+  stage.classList.toggle('mirror', set.lens === 'user');
   await video.play().catch(() => {});
+  if (mine === session) await drawLenses();
+}
+
+let switching = false;
+async function drawLenses() {
+  const list = await cameras();
+  const options = [['user', 'Frontal'], ['environment', 'Traseira']];
+  if (findWide(list) || backZoom) options.push(['wide', 'Aberta 0,5x']);
+  else {
+    // Alguns Androids não dizem qual lente é a aberta: mostra as outras para experimentar.
+    const now = stream?.getVideoTracks()[0]?.getSettings?.().deviceId;
+    list.filter((d) => d.label && !isFront(d.label)).slice(1)
+      .filter((d) => set.lens !== 'environment' || d.deviceId !== now)
+      .forEach((d, i) => options.push([`id:${d.deviceId}`, `Traseira ${i + 2}`]));
+  }
+  $('cLens').replaceChildren(...options.map(([lens, name]) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.setAttribute('aria-pressed', String(lens === set.lens));
+    b.onclick = async () => {
+      if (switching || lens === set.lens || phase !== 'aguardando') return;
+      switching = true;
+      const before = set.lens;
+      set.lens = lens; standingSince = 0; smooth = null;
+      hint('Trocando a câmera…');
+      try { await openCamera(); save(); } catch {
+        set.lens = before;
+        try { await openCamera(); hint('Essa câmera não abriu.'); } catch (e) { hint(cameraHelp(e)); }
+      } finally { switching = false; }
+    };
+    return b;
+  }));
 }
 const cameraAlive = () => stream?.getVideoTracks()[0]?.readyState === 'live';
 
@@ -142,6 +218,7 @@ function setPhase(p) {
   stage.hidden = !live;
   document.body.classList.toggle('live', live);
   stage.classList.toggle('running', p === 'valendo');
+  stage.classList.toggle('waiting', p === 'aguardando');
   stage.classList.toggle('manual', !useCamera);
   text('sState', { aguardando: 'Posicione-se', preparo: 'Prepare-se', valendo: 'Valendo!', pausado: 'Pausado' }[p] ?? '');
   show('sPrep', p === 'preparo');
@@ -152,7 +229,7 @@ function setPhase(p) {
   show('cResume', p === 'pausado');
   show('cPlus', p === 'valendo' || p === 'pausado');
   show('cEnd', p === 'valendo' || p === 'pausado');
-  show('cFlip', useCamera && p === 'aguardando');
+  show('cLens', useCamera && p === 'aguardando');
   show('cCancel', p === 'aguardando' || p === 'preparo');
 }
 function hint(msg, good = false) { text('sHint', msg); $('sHint').classList.toggle('good', good); }
@@ -314,6 +391,7 @@ let loopId = 0;
 let smooth = null;
 let hintKey = '';
 let hintSince = 0;
+let spoken = { words: '', since: 0, at: 0, last: '' };
 
 function startLoop() {
   const id = ++loopId;
@@ -349,7 +427,13 @@ function onFrame(found) {
     if (ok) hint(set.auto ? 'Isso, fique parado…' : 'Posição certa. Toque em Iniciar agora.', true);
     else if (seen.facing) hint('Vire de lado para a câmera.');
     else hint(seen.hint || 'Fique em pé, de lado, em posição de sentido.');
-    if (ok && set.auto && now - standingSince > 1500) countdown();
+    // Com a câmera traseira não dá para ver a tela: orienta também pela voz.
+    const words = $('sHint').textContent;
+    if (words !== spoken.words) spoken = { ...spoken, words, since: now };
+    if (set.coach && now - spoken.since > 900 && now - spoken.at > (words === spoken.last ? 9000 : 2500)) {
+      say(words); spoken.at = now; spoken.last = words;
+    }
+    if (ok && set.auto && !switching && now - standingSince > 1500) countdown();
     return;
   }
   if (phase !== 'preparo' && phase !== 'valendo') return;
@@ -465,11 +549,6 @@ $('cEnd').onclick = finish;
 $('cCancel').onclick = leave;
 $('cPlus').onclick = () => countRep(false);
 $('tap').onclick = () => countRep(false);
-$('cFlip').onclick = async () => {
-  set.facing = set.facing === 'user' ? 'environment' : 'user'; save();
-  standingSince = 0;
-  try { await openCamera(); } catch (e) { hint(cameraHelp(e)); }
-};
 $('rMinus').onclick = () => adjust(-1);
 $('rPlus').onclick = () => adjust(1);
 $('rNote').oninput = (e) => { if (current) { current.note = e.target.value.trim(); storeCurrent(); drawHistory(); } };

@@ -91,6 +91,9 @@ details .note{margin-top:12px}
 #sSteps li.now{border-color:var(--text);color:#fff}
 .bar{height:5px;border-radius:9px;background:#fff3;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--accent)}
 .controls{display:flex;gap:8px}
+.lens{display:flex;gap:6px}
+.lens button{flex:1;min-height:48px;padding:4px 8px;border-radius:12px;background:#232e26e6;font:600 18px/1.1 var(--display)}
+.lens [aria-pressed=true]{background:var(--text);color:var(--bg)}
 .controls .btn{flex:1;padding:8px;min-height:56px}
 @media (orientation:landscape) and (max-height:520px){
   .hud-top{align-items:flex-end;padding-bottom:0;background:none}
@@ -98,3 +101,6 @@ details .note{margin-top:12px}
   .controls .btn{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Enquanto a pessoa se enquadra, nada pode tapar os pés. */
+.waiting .score,.waiting #sSteps,.waiting .bar{display:none}
+.waiting .hud-bottom{padding-top:28px}

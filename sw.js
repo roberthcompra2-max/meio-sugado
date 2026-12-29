@@ -1,5 +1,5 @@
 // Faz o app abrir sem internet. Ao publicar mudanças, aumente VERSION.
-const VERSION = 'app-2';
+const VERSION = 'app-3';
 const VENDOR = 'vendor-0.10.14';
 const SHELL = ['./', 'app.js', 'detector.js', 'pose.js', 'store.js', 'style.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png',

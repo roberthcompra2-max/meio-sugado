@@ -1,6 +1,6 @@
 // Tudo fica guardado só neste aparelho.
 const KEY = 'meio-sugado:v1';
-const DEFAULTS = { sec: 60, goal: 25, auto: true, voice: true, coach: true, record: false, facing: 'user' };
+const DEFAULTS = { sec: 60, goal: 25, auto: true, voice: true, coach: true, record: false, lens: 'user' };
 
 export function clean(r) {
   if (!r || typeof r !== 'object') return null;
