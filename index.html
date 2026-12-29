@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Meio Sugado — Meu Treino</title>
+<meta name="description" content="Treino de meio sugado para o TAF da PMMA, com contagem e correção pela câmera. Sem login.">
+<meta name="theme-color" content="#0b0f0c">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meio Sugado">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Meio Sugado</h1>
+  <button id="install" class="chip" hidden>Instalar app</button>
+</header>
+<p id="installHelp" class="note card" hidden></p>
+
+<main>
+  <section id="home" aria-label="Treinar">
+    <div class="card hero">
+      <div class="goalrow">
+        <div><b id="heroGoal">25</b><span>meta em 60s</span></div>
+        <div><b id="heroBest">—</b><span>seu recorde em 60s</span></div>
+      </div>
+      <button id="goCamera" class="btn primary big">Treinar com câmera</button>
+      <button id="goManual" class="btn ghost">Treinar sem câmera</button>
+      <p class="note">A IA roda dentro do seu celular. A imagem não é enviada para lugar nenhum.</p>
+      <p id="camError" class="alert" role="alert" hidden></p>
+    </div>
+
+    <details class="card" id="howto" open>
+      <summary>Como posicionar o celular</summary>
+      <ol>
+        <li>Apoie o celular baixo e firme, a uns 3 a 4 metros.</li>
+        <li>Fique <b>de lado</b> para a câmera, com a cabeça e os pés aparecendo.</li>
+        <li>Fique parado em sentido. A contagem começa sozinha.</li>
+      </ol>
+    </details>
+
+    <div class="card">
+      <h2>Ajustes</h2>
+      <div class="field"><span id="lDur">Duração</span>
+        <div class="seg" role="group" aria-labelledby="lDur" data-set="sec">
+          <button data-v="30">30s</button><button data-v="60">60s</button><button data-v="90">90s</button><button data-v="120">120s</button>
+        </div></div>
+      <div class="field"><span id="lGoal">Mínimo do edital (60s)</span>
+        <div class="seg" role="group" aria-labelledby="lGoal" data-set="goal">
+          <button data-v="25">Masculino 25</button><button data-v="20">Feminino 20</button>
+        </div></div>
+      <label class="switch"><span>Começar sozinho quando eu ficar em sentido</span><input type="checkbox" data-opt="auto"></label>
+      <label class="switch"><span>Contar em voz alta</span><input type="checkbox" data-opt="voice"></label>
+      <label class="switch"><span>Falar a correção quando eu errar</span><input type="checkbox" data-opt="coach"></label>
+      <label class="switch"><span>Gravar vídeo da série</span><input type="checkbox" data-opt="record"></label>
+    </div>
+  </section>
+
+  <section id="result" class="card" aria-label="Resultado da série" hidden>
+    <p id="rVerdict" class="verdict"></p>
+    <div class="fix">
+      <button id="rMinus" class="btn ghost" aria-label="Tirar uma repetição">−</button>
+      <div><b id="rReps">0</b><span id="rSub"></span></div>
+      <button id="rPlus" class="btn ghost" aria-label="Somar uma repetição">+</button>
+    </div>
+    <p id="rInfo" class="note"></p>
+    <div id="rFaults"></div>
+    <div id="rVideo" hidden>
+      <video id="rPlayer" controls playsinline></video>
+      <a id="rDownload" class="btn ghost">Baixar vídeo</a>
+    </div>
+    <label class="stack">Anotação (opcional)<input id="rNote" maxlength="140" placeholder="Ex.: depois da corrida"></label>
+    <p id="rSaved" class="note" role="status"></p>
+    <button id="rAgain" class="btn primary big">Nova série</button>
+    <button id="rHome" class="btn ghost">Voltar ao início</button>
+  </section>
+
+  <section class="card" aria-label="Histórico">
+    <h2>Seu histórico</h2>
+    <div class="stats">
+      <div><b id="hCount">0</b><span>séries</span></div>
+      <div><b id="hBest">—</b><span>recorde em 60s</span></div>
+      <div><b id="hTotal">0</b><span>reps no total</span></div>
+    </div>
+    <ul id="hList"></ul>
+    <p id="hEmpty" class="note">Nenhuma série ainda. Faça a primeira e ela aparece aqui.</p>
+    <div class="row">
+      <button id="export" class="chip">Salvar cópia do histórico</button>
+      <button id="import" class="chip">Recuperar cópia</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p id="hMsg" class="note" role="status"></p>
+  </section>
+
+  <details class="card">
+    <summary>O que conta como 1 repetição</summary>
+    <ol>
+      <li>Posição de sentido: pés juntos, braços ao lado do corpo, tronco reto.</li>
+      <li>Flexione os joelhos e apoie as mãos no solo, por fora das pernas.</li>
+      <li>Lance os pés para trás até o apoio de frente, com cotovelos estendidos e corpo alinhado.</li>
+      <li>Traga os pés de volta, com as mãos no solo.</li>
+      <li>Volte ao sentido. Aqui a repetição fecha.</li>
+    </ol>
+    <p class="note">De lado, a câmera não consegue conferir se os pés estão juntos nem se as mãos estão por fora das pernas. Cuide desses dois pontos. A contagem que vale é a da banca.</p>
+    <p class="note"><a href="https://cdn.cebraspe.org.br/concursos/PM_MA_26/arquivos/55ED07E38D2C967F87CE0B0A96BD0B63C11503459AC788C401A25D534AF98A38.pdf" target="_blank" rel="noreferrer">Edital nº 1/2026 da PMMA, item 10.11.2</a>. Confira também as retificações no site do Cebraspe.</p>
+  </details>
+</main>
+
+<div id="stage" class="stage" aria-label="Série em andamento" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <canvas id="overlay" aria-hidden="true"></canvas>
+  <button id="tap" aria-label="Contar uma repetição" hidden></button>
+  <div class="hud-top">
+    <span id="sState" class="pill"></span>
+    <span id="sTime" class="time"></span>
+    <span id="sRec" class="rec" hidden>Gravando</span>
+  </div>
+  <div id="sPrep" class="prep" hidden></div>
+  <div class="hud-bottom">
+    <p id="sHint" role="status"></p>
+    <div class="score"><b id="sReps">0</b><span id="sGoal"></span></div>
+    <ol id="sSteps" aria-label="Fases do movimento"></ol>
+    <div class="bar"><i id="sBar"></i></div>
+    <div class="controls">
+      <button id="cStart" class="btn primary">Iniciar agora</button>
+      <button id="cPause" class="btn amber">Pausar</button>
+      <button id="cResume" class="btn primary">Continuar</button>
+      <button id="cPlus" class="btn ghost" aria-label="Somar uma repetição">+1</button>
+      <button id="cEnd" class="btn ghost">Encerrar</button>
+      <button id="cFlip" class="btn ghost">Virar câmera</button>
+      <button id="cCancel" class="btn ghost">Sair</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

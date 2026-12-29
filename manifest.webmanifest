@@ -1,0 +1,11 @@
+{
+  "name": "Meio Sugado — Meu Treino", "short_name": "Meio Sugado", "lang": "pt-BR",
+  "description": "Treino de meio sugado com contagem e correção pela câmera.",
+  "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#0b0f0c", "theme_color": "#0b0f0c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
