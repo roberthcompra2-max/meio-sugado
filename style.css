@@ -58,6 +58,7 @@ details .note{margin-top:12px}
 .fix b{font-size:112px}.fix .btn{font-size:32px;padding:0;height:60px}
 #rFaults{display:grid;gap:6px}
 #rFaults p{display:flex;justify-content:space-between;gap:12px;background:var(--surface2);padding:10px 14px;border-radius:12px;font-size:15px}
+#rFaults small{display:block;color:var(--dim);font-size:14px;margin-top:2px}
 #rFaults p b{color:var(--amber);white-space:nowrap}
 #rVideo{display:grid;gap:8px}#rVideo video{width:100%;max-height:60vh;border-radius:14px;background:#000}
 .stack{display:grid;gap:6px;font-size:14px;color:var(--dim)}

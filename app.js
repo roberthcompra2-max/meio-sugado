@@ -1,4 +1,4 @@
-import { analyze, RepJudge, CONNECTIONS, JOINTS, STEPS, REASONS, CUES } from './detector.js';
+import { analyze, RepJudge, CONNECTIONS, JOINTS, STEPS, REASONS, CUES, TIPS } from './detector.js';
 import { loadPose, poseReady, detect } from './pose.js';
 import { db, save, merge, best60 } from './store.js';
 
@@ -303,10 +303,10 @@ function countRep(auto) {
 }
 function reject(code) {
   faults[code] = (faults[code] ?? 0) + 1;
-  hint(`Não contou: ${REASONS[code].toLowerCase()}`);
+  hint(`Não contou. ${CUES[code]}`);
   buzz([90, 60, 90]);
   beep(220, 200);
-  if (set.coach) say(CUES[code]);
+  if (set.coach) say(`Não contou. ${CUES[code]}`);
 }
 
 /* ---------- análise de cada quadro ---------- */
@@ -344,9 +344,10 @@ function onFrame(found) {
   if (seen.hint !== hintKey) { hintKey = seen.hint; hintSince = now; }
 
   if (phase === 'aguardando') {
-    const ok = seen.pose === 'sentido' && seen.framingOk;
+    const ok = seen.pose === 'sentido' && seen.framingOk && !seen.facing;
     if (!ok) standingSince = 0; else standingSince ||= now;
     if (ok) hint(set.auto ? 'Isso, fique parado…' : 'Posição certa. Toque em Iniciar agora.', true);
+    else if (seen.facing) hint('Vire de lado para a câmera.');
     else hint(seen.hint || 'Fique em pé, de lado, em posição de sentido.');
     if (ok && set.auto && now - standingSince > 1500) countdown();
     return;
@@ -412,6 +413,7 @@ function drawResult() {
   $('rFaults').replaceChildren(...rows.map(([code, n]) => {
     const p = document.createElement('p'), s = document.createElement('span'), b = document.createElement('b');
     s.textContent = REASONS[code] ?? code; b.textContent = `${n}×`;
+    const tip = document.createElement('small'); tip.textContent = TIPS[code] ?? ''; s.append(tip);
     p.append(s, b); return p;
   }));
 }

@@ -66,7 +66,9 @@ export function analyze(lm, aspect) {
   const elbowA = angle(sh, el, wr);
   const handsDown = wr.y >= an.y - 0.55 * T && wr.y > shoulder.y + 0.45 * T;
   const armsLow = wr.y > hip.y - 0.5 * T;
-  const out = (pose, hint = '', fault = null) => ({ pose, framingOk, hint, fault });
+  // De frente os ombros aparecem largos; de lado, um fica quase na frente do outro.
+  const facing = lean <= 25 && Math.abs(p(11).x - p(12).x) > 0.5 * T;
+  const out = (pose, hint = '', fault = null) => ({ pose, framingOk, hint, fault, facing });
 
   const upright = !handsDown && head.y < shoulder.y && hip.y < an.y - T && hipA >= 150 && kneeA >= 150;
   if (upright && lean <= 20 && armsLow) {
@@ -74,7 +76,9 @@ export function analyze(lm, aspect) {
   }
 
   // Corpo esticado para trás com as mãos no chão: é apoio, certo ou errado.
-  const plankish = handsDown && lean >= 42 && kneeA >= 135 && hipA >= 128
+  // Na diagonal, a perspectiva faz as mãos parecerem mais altas que os pés: tolera um pouco mais.
+  const armsUnder = wr.y >= an.y - 0.8 * T && wr.y > shoulder.y + 0.45 * T;
+  const plankish = armsUnder && lean >= 42 && kneeA >= 135 && hipA >= 128
     && Math.abs(an.x - sh.x) > 1.6 * T;
   if (plankish) {
     if (elbowA < 143) return out('apoio-ruim', 'Estenda os cotovelos no apoio.', 'cotovelo');
@@ -101,15 +105,29 @@ export const REASONS = {
   joelho: 'Pernas dobradas no apoio',
   'quadril-baixo': 'Quadril caído no apoio',
   'quadril-alto': 'Quadril alto no apoio',
-  'sem-apoio': 'Faltou o apoio de frente',
+  'sem-apoio': 'Corpo não ficou esticado no apoio',
+  quadro: 'A câmera não viu seu corpo inteiro no apoio',
   pes: 'Levantou sem trazer os pés de volta',
   tronco: 'Não fechou em pé com o tronco reto',
 };
 /** Correção curta, para falar em voz alta durante a série. */
 export const CUES = {
-  maos: 'Mãos primeiro', cotovelo: 'Estica o braço', joelho: 'Estica a perna',
+  maos: 'Mãos no chão primeiro', cotovelo: 'Estica os braços', joelho: 'Estica as pernas',
   'quadril-baixo': 'Sobe o quadril', 'quadril-alto': 'Desce o quadril',
-  'sem-apoio': 'Faz o apoio completo', pes: 'Traz os pés', tronco: 'Fecha em pé',
+  'sem-apoio': 'Joga os pés para trás e estica o corpo', quadro: 'Você saiu da câmera',
+  pes: 'Traz os pés antes de levantar', tronco: 'Fica em pé, reto',
+};
+/** Explicação completa, para ler no resultado. */
+export const TIPS = {
+  maos: 'Apoie as mãos no chão antes de jogar os pés para trás.',
+  cotovelo: 'No apoio, deixe os braços retos.',
+  joelho: 'No apoio, deixe as pernas retas.',
+  'quadril-baixo': 'A barriga desceu demais. Ombro, quadril e pé devem formar uma linha reta.',
+  'quadril-alto': 'O bumbum ficou alto. Ombro, quadril e pé devem formar uma linha reta.',
+  'sem-apoio': 'Jogue os dois pés bem para trás, até o corpo ficar reto como em uma flexão, e só então volte.',
+  quadro: 'Pode não ter sido erro seu. Afaste o celular ou vire-o deitado, para os pés aparecerem quando forem para trás.',
+  pes: 'Traga os pés para perto das mãos antes de se levantar.',
+  tronco: 'Levante até ficar reto, com os braços ao lado do corpo, antes da próxima.',
 };
 
 const MIN_CYCLE_MS = 700;
@@ -125,6 +143,8 @@ export class RepJudge {
     this.start = 0;
     this.squatFrames = 0;
     this.faults = {};
+    this.unseen = 0;
+    this.lastAt = 0;
   }
 
   get step() {
@@ -132,18 +152,23 @@ export class RepJudge {
   }
   get midRep() { return this.step >= 2; }
 
-  #begin(now) { this.stage = 'maos'; this.start = now; this.faults = {}; this.squatFrames = 0; }
+  #begin(now) { this.stage = 'maos'; this.start = now; this.faults = {}; this.squatFrames = 0; this.unseen = 0; }
   #worstFault() {
     const top = Object.entries(this.faults).sort((a, b) => b[1] - a[1])[0];
+    // Se a câmera não via o corpo inteiro, não dá para culpar a execução.
+    if (this.unseen >= 2 && this.unseen >= (top?.[1] ?? 0)) return 'quadro';
     return top && top[1] >= 2 ? top[0] : 'sem-apoio';
   }
 
   /** @returns {null | {type:'rep', ms:number} | {type:'invalid', code:string}} */
-  feed({ pose, fault }, now) {
+  feed({ pose, fault, framingOk }, now) {
+    const slow = now - this.lastAt > 120; // celular lento: um quadro já vale muito tempo
+    this.lastAt = now;
     this.run = pose === this.last ? this.run + 1 : 1;
     this.last = pose;
     const steady = this.run >= 2; // dois quadros seguidos: ignora tremida do detector
 
+    if (this.stage === 'apoio' && framingOk === false) this.unseen += 1;
     if (pose === 'apoio-ruim' && this.stage === 'apoio') {
       this.faults[fault] = (this.faults[fault] ?? 0) + 1;
     }
@@ -162,7 +187,7 @@ export class RepJudge {
         return null;
 
       case 'apoio':
-        if (pose === 'apoio' && steady) { this.stage = 'volta'; return null; }
+        if (pose === 'apoio' && (steady || slow)) { this.stage = 'volta'; return null; }
         if (pose === 'sentido' && steady) {
           const code = this.#worstFault();
           this.#begin(now);

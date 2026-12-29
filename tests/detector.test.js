@@ -94,3 +94,29 @@ test('um quadro errado no meio do apoio não invalida', () => {
 test('parado ou só agachando não conta', () => {
   assert.deepEqual(perform(new RepJudge(), ['sentido', 'sentido', 'sentido'], { hold: 2 }), []);
 });
+test('pés fora do quadro: avisa da câmera, não culpa a execução', () => {
+  const run = (framingOk) => {
+    const j = new RepJudge(); let t = 0; const ev = [];
+    for (const [pose, n, ok] of [['sentido', 3, true], ['agachado', 3, true], ['transicao', 5, framingOk], ['sentido', 3, true]]) {
+      for (let i = 0; i < n; i++) { const e = j.feed({ pose, framingOk: ok }, (t += 66)); if (e) ev.push(e.code); }
+    }
+    return ev;
+  };
+  assert.deepEqual(run(false), ['quadro']);
+  assert.deepEqual(run(true), ['sem-apoio']);
+});
+test('celular lento: um quadro de apoio basta', () => {
+  const j = new RepJudge(); let t = 0; const ev = [];
+  for (const pose of ['sentido', 'sentido', 'agachado', 'apoio', 'agachado', 'sentido', 'sentido']) {
+    const e = j.feed({ pose }, (t += 200)); if (e) ev.push(e.type);
+  }
+  assert.deepEqual(ev, ['rep']);
+});
+test('percebe quando a pessoa está de frente', () => {
+  const lm = landmarks(POSES.sentido, { hideFar: false });
+  assert.equal(analyze(lm, ASPECT).facing, false);
+  for (const [i, d] of [[11, 0.35], [13, 0.4], [15, 0.4], [23, 0.2], [25, 0.2], [27, 0.2]]) {
+    lm[i].x += (d * 0.22) / ASPECT; lm[i + 1].x -= (d * 0.22) / ASPECT;
+  }
+  assert.equal(analyze(lm, ASPECT).facing, true);
+});
