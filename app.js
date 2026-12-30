@@ -579,6 +579,18 @@ document.addEventListener('visibilitychange', () => {
   else if (phase === 'aguardando' || phase === 'preparo') leave();
 });
 
+/* ---------- apoio ao projeto ---------- */
+$('pixCopy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('pixKey').textContent);
+    text('pixMsg', 'Chave copiada. No app do banco, escolha Pix e cole a chave.');
+  } catch {
+    getSelection().selectAllChildren($('pixKey'));
+    text('pixMsg', 'Não consegui copiar sozinho. Segure o dedo na chave acima e toque em Copiar.');
+  }
+};
+$('rSupport').onclick = () => $('support').scrollIntoView({ block: 'center' });
+
 /* ---------- cópia do histórico ---------- */
 $('export').onclick = () => {
   const a = document.createElement('a');

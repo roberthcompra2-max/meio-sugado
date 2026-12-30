@@ -104,3 +104,7 @@ details .note{margin-top:12px}
 /* Enquanto a pessoa se enquadra, nada pode tapar os pés. */
 .waiting .score,.waiting #sSteps,.waiting .bar{display:none}
 .waiting .hud-bottom{padding-top:28px}
+.support{display:grid;gap:10px}
+.support h2{margin:0}
+.key{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--dim);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.link{background:none;min-height:44px;color:var(--accent);text-decoration:underline;font-size:15px}
